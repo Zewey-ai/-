@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Концертный билет</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Georgia', serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+            padding: 10px;
+        }
+
+        h1 {
+            color: #e94560;
+            margin-bottom: 25px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            font-size: clamp(1.8em, 6vw, 2.5em);
+            word-wrap: break-word;
+        }
+
+        .generate-btn {
+            background: #e94560;
+            color: white;
+            border: none;
+            padding: clamp(12px, 4vw, 15px) clamp(30px, 8vw, 40px);
+            font-size: clamp(16px, 4vw, 18px);
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(233,69,96,0.4);
+            margin-bottom: 25px;
+            font-weight: bold;
+            width: 100%;
+            max-width: 280px;
+        }
+
+        .generate-btn:hover {
+            background: #ff2e63;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(233,69,96,0.6);
+        }
+
+        .generate-btn:active {
+            transform: translateY(0);
+        }
+
+        .generate-btn:disabled {
+            background: #cccccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .generate-btn.loading {
+            background: #f9a826;
+            position: relative;
+        }
+
+        .generate-btn.loading:after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border: 2px solid transparent;
+            border-top: 2px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        @keyframes spin {
+            0% { transform: translateY(-50%) rotate(0deg); }
+            100% { transform: translateY(-50%) rotate(360deg); }
+        }
+
+        .ticket {
+            background: white;
+            border-radius: clamp(10px, 3vw, 15px);
+            padding: clamp(20px, 5vw, 30px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            display: none;
+            position: relative;
+            overflow: hidden;
+            border: 3px solid #e94560;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .ticket:before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #e94560, #0f3460, #1a1a2e);
+        }
+
+        .ticket-header {
+            border-bottom: 2px dashed #e0e0e0;
+            padding-bottom: clamp(15px, 4vw, 20px);
+            margin-bottom: clamp(15px, 4vw, 20px);
+        }
+
+        .band-name {
+            font-size: clamp(22px, 6vw, 28px);
+            font-weight: bold;
+            color: #0f3460;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            word-wrap: break-word;
+        }
+
+        .ticket-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: clamp(15px, 4vw, 20px);
+            margin-bottom: clamp(15px, 4vw, 20px);
+        }
+
+        .info-item {
+            text-align: center;
+        }
+
+        .info-label {
+            font-size: clamp(10px, 3vw, 12px);
+            color: #888;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+
+        .info-value {
+            font-size: clamp(16px, 4vw, 18px);
+            font-weight: bold;
+            color: #333;
+            word-wrap: break-word;
+        }
+
+        .seat-number {
+            font-size: clamp(36px, 12vw, 48px);
+            font-weight: bold;
+            color: #e94560;
+            margin: clamp(15px, 4vw, 20px) 0;
+            text-shadow: 2px 2px 4px rgba(233,69,96,0.3);
+            line-height: 1.2;
+        }
+
+        .remaining {
+            color: white;
+            margin-top: 20px;
+            font-size: clamp(14px, 4vw, 16px);
+            text-align: center;
+            width: 100%;
+        }
+
+        .error-message {
+            color: #ffeb3b;
+            background: rgba(255,0,0,0.3);
+            padding: clamp(12px, 3vw, 15px);
+            border-radius: 10px;
+            margin-top: 20px;
+            display: none;
+            width: 100%;
+            font-size: clamp(14px, 4vw, 16px);
+        }
+
+        .success-message {
+            color: #4caf50;
+            background: rgba(76,175,80,0.2);
+            padding: clamp(12px, 3vw, 15px);
+            border-radius: 10px;
+            margin-top: 20px;
+            display: none;
+            width: 100%;
+            font-size: clamp(14px, 4vw, 16px);
+        }
+
+        .ticket-id {
+            font-size: clamp(10px, 3vw, 12px);
+            color: #999;
+            margin-top: 12px;
+            word-wrap: break-word;
+        }
+
+        .venue {
+            color: #0f3460;
+            font-weight: bold;
+            margin-top: 10px;
+            font-size: clamp(16px, 4vw, 18px);
+        }
+
+        /* Адаптация для очень маленьких экранов */
+        @media (max-width: 360px) {
+            body {
+                padding: 10px;
+            }
+            
+            .container {
+                padding: 5px;
+            }
+            
+            .ticket {
+                padding: 15px;
+            }
+            
+            .generate-btn {
+                max-width: 100%;
+            }
+        }
+
+        /* Адаптация для планшетов */
+        @media (min-width: 768px) and (max-width: 1024px) {
+            .container {
+                max-width: 600px;
+            }
+            
+            .ticket {
+                max-width: 500px;
+            }
+        }
+
+        /* Адаптация для больших экранов */
+        @media (min-width: 1200px) {
+            .container {
+                max-width: 600px;
+            }
+        }
+
+        /* Портретная ориентация */
+        @media (orientation: portrait) {
+            .ticket {
+                max-width: 95%;
+            }
+        }
+
+        /* Ландшафтная ориентация */
+        @media (orientation: landscape) and (max-height: 600px) {
+            body {
+                padding: 10px;
+                justify-content: flex-start;
+            }
+            
+            .container {
+                max-width: 90%;
+            }
+            
+            h1 {
+                margin-bottom: 15px;
+                font-size: 1.8em;
+            }
+            
+            .ticket {
+                padding: 20px;
+            }
+        }
+
+        /* Высокие экраны */
+        @media (min-height: 1000px) {
+            body {
+                justify-content: center;
+            }
+            
+            .container {
+                transform: scale(1.1);
+            }
+        }
+
+        /* Адаптивные кнопки админа */
+        .admin-panel {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 20px;
+            width: 100%;
+        }
+
+        .admin-btn {
+            background: #d32f2f;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: clamp(12px, 3vw, 14px);
+            flex: 1;
+            min-width: 140px;
+            max-width: 200px;
+        }
+
+        .stats-btn {
+            background: #0f3460;
+        }
+
+        /* Улучшение доступности */
+        @media (prefers-reduced-motion: reduce) {
+            .generate-btn {
+                transition: none;
+            }
+            
+            .generate-btn.loading:after {
+                animation: none;
+            }
+        }
+
+        /* Поддержка темной темы системы */
+        @media (prefers-color-scheme: dark) {
+            .ticket {
+                background: #2d2d2d;
+                color: #ffffff;
+            }
+            
+            .info-value {
+                color: #ffffff;
+            }
+            
+            .band-name {
+                color: #e94560;
+            }
+        }
+
+        /* Улучшение читаемости на очень маленьких устройствах */
+        @media (max-width: 320px) {
+            .ticket-info {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+            
+            .seat-number {
+                font-size: 32px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎸 Концертный билет 🎸</h1>
+        
+        <button class="generate-btn" id="generateBtn">Получить билет</button>
+        
+        <div class="error-message" id="errorMessage">
+            Все билеты распроданы! Следите за анонсами следующих концертов.
+        </div>
+        
+        <div class="success-message" id="successMessage">
+            Поздравляем! Вы получили билет. Ждём вас на концерте!
+        </div>
+
+        <div class="ticket" id="ticket">
+            <div class="ticket-header">
+                <div class="band-name">Честный Союз</div>
+            </div>
+            
+            <div class="ticket-info">
+                <div class="info-item">
+                    <div class="info-label">Дата</div>
+                    <div class="info-value" id="dateValue">30 ноября 2024</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">Время</div>
+                    <div class="info-value" id="timeValue">16:00</div>
+                </div>
+            </div>
+            
+            <div class="seat-number" id="seatNumber">0</div>
+            
+            <div class="info-label">Место</div>
+            <div class="info-value">Танцпол</div>
+            
+            <div class="venue" id="venueValue">Клуб "АРТЕРИЯ"</div>
+            
+            <div class="ticket-id" id="ticketId"></div>
+        </div>
+
+        <div class="remaining" id="remainingSeats">
+            Загрузка информации о билетах...
+        </div>
+
+        <div class="admin-panel">
+            <button class="admin-btn" id="adminBtn">Админ: Сбросить все билеты</button>
+            <button class="admin-btn stats-btn" id="statsBtn">Статистика продаж</button>
+        </div>
+    </div>
+
+    <script>
+        // Эмуляция серверного API
+        class TicketServer {
+            constructor() {
+                this.issuedTickets = JSON.parse(localStorage.getItem('serverTickets') || '{}');
+                this.maxSeats = 150;
+            }
+
+            // Генерируем уникальный ID пользователя
+            generateUserId() {
+                let userId = localStorage.getItem('userId');
+                if (!userId) {
+                    userId = 'user_' + Math.random().toString(36).substr(2, 9) + '_' + Date.now();
+                    localStorage.setItem('userId', userId);
+                }
+                return userId;
+            }
+
+            // Получаем информацию о доступных местах
+            async getAvailableSeats() {
+                await this.simulateNetworkDelay();
+                const takenSeats = Object.values(this.issuedTickets).length;
+                return this.maxSeats - takenSeats;
+            }
+
+            // Пытаемся выдать билет
+            async issueTicket() {
+                await this.simulateNetworkDelay();
+                
+                const userId = this.generateUserId();
+                
+                // Проверяем, есть ли у пользователя уже билет
+                if (this.issuedTickets[userId]) {
+                    return {
+                        success: true,
+                        ticket: this.issuedTickets[userId],
+                        alreadyHave: true
+                    };
+                }
+
+                // Проверяем, есть ли свободные места
+                const takenSeats = Object.values(this.issuedTickets).map(t => t.seat);
+                if (takenSeats.length >= this.maxSeats) {
+                    return {
+                        success: false,
+                        error: 'Все билеты распроданы'
+                    };
+                }
+
+                // Генерируем уникальное место
+                let seat;
+                do {
+                    seat = Math.floor(Math.random() * this.maxSeats) + 1;
+                } while (takenSeats.includes(seat));
+
+                // Создаем билет
+                const ticket = {
+                    seat: seat,
+                    date: '30 ноября 2024',
+                    time: '16:00',
+                    venue: 'Клуб "АРТЕРИЯ"',
+                    ticketId: 'CHS_' + Date.now() + '_' + seat,
+                    issuedAt: new Date().toISOString(),
+                    userId: userId
+                };
+
+                // Сохраняем билет
+                this.issuedTickets[userId] = ticket;
+                localStorage.setItem('serverTickets', JSON.stringify(this.issuedTickets));
+
+                return {
+                    success: true,
+                    ticket: ticket,
+                    alreadyHave: false
+                };
+            }
+
+            // Эмуляция задержки сети
+            async simulateNetworkDelay() {
+                return new Promise(resolve => setTimeout(resolve, 500 + Math.random() * 1000));
+            }
+
+            // Получаем билет пользователя если есть
+            async getUserTicket() {
+                await this.simulateNetworkDelay();
+                const userId = this.generateUserId();
+                return this.issuedTickets[userId] || null;
+            }
+        }
+
+        // Инициализация сервера
+        const server = new TicketServer();
+        
+        const generateBtn = document.getElementById('generateBtn');
+        const ticket = document.getElementById('ticket');
+        const seatNumber = document.getElementById('seatNumber');
+        const dateValue = document.getElementById('dateValue');
+        const timeValue = document.getElementById('timeValue');
+        const venueValue = document.getElementById('venueValue');
+        const remainingSeats = document.getElementById('remainingSeats');
+        const errorMessage = document.getElementById('errorMessage');
+        const successMessage = document.getElementById('successMessage');
+        const ticketId = document.getElementById('ticketId');
+        const adminBtn = document.getElementById('adminBtn');
+        const statsBtn = document.getElementById('statsBtn');
+
+        // Обновляем информацию о доступных местах
+        async function updateRemainingSeats() {
+            try {
+                const available = await server.getAvailableSeats();
+                remainingSeats.textContent = `Осталось билетов: ${available}`;
+                
+                if (available === 0) {
+                    generateBtn.disabled = true;
+                    generateBtn.textContent = 'Все билеты проданы';
+                    errorMessage.style.display = 'block';
+                }
+            } catch (error) {
+                remainingSeats.textContent = 'Ошибка загрузки';
+            }
+        }
+
+        // Показываем билет
+        function showTicket(ticketData) {
+            seatNumber.textContent = ticketData.seat;
+            dateValue.textContent = ticketData.date;
+            timeValue.textContent = ticketData.time;
+            venueValue.textContent = ticketData.venue;
+            ticketId.textContent = `ID билета: ${ticketData.ticketId}`;
+            ticket.style.display = 'block';
+            successMessage.style.display = 'block';
+            errorMessage.style.display = 'none';
+            
+            // Сохраняем в локальное хранилище для этого устройства
+            localStorage.setItem('userTicket', JSON.stringify(ticketData));
+        }
+
+        // Обработчик нажатия на кнопку
+        generateBtn.addEventListener('click', async function() {
+            generateBtn.classList.add('loading');
+            generateBtn.disabled = true;
+            generateBtn.textContent = 'Получение билета...';
+
+            try {
+                const result = await server.issueTicket();
+                
+                if (result.success) {
+                    showTicket(result.ticket);
+                    if (result.alreadyHave) {
+                        successMessage.textContent = 'У вас уже есть билет на этот концерт!';
+                    } else {
+                        successMessage.textContent = 'Поздравляем! Вы получили билет. Ждём вас на концерте!';
+                    }
+                } else {
+                    ticket.style.display = 'none';
+                    errorMessage.style.display = 'block';
+                    successMessage.style.display = 'none';
+                    generateBtn.disabled = true;
+                    generateBtn.textContent = 'Все билеты проданы';
+                }
+            } catch (error) {
+                errorMessage.textContent = 'Ошибка при получении билета. Попробуйте еще раз.';
+                errorMessage.style.display = 'block';
+            } finally {
+                generateBtn.classList.remove('loading');
+                generateBtn.disabled = false;
+                generateBtn.textContent = 'Получить билет';
+                updateRemainingSeats();
+            }
+        });
+
+        // Обработчики для админ-кнопок
+        adminBtn.addEventListener('click', function() {
+            if (confirm('Вы уверены, что хотите сбросить ВСЕ билеты?')) {
+                localStorage.removeItem('serverTickets');
+                localStorage.removeItem('userTicket');
+                localStorage.removeItem('userId');
+                location.reload();
+            }
+        });
+
+        statsBtn.addEventListener('click', function() {
+            const tickets = JSON.parse(localStorage.getItem('serverTickets') || '{}');
+            const takenSeats = Object.values(tickets).map(t => t.seat);
+            alert(`Продано билетов: ${takenSeats.length}\nЗанятые места: ${takenSeats.sort((a, b) => a - b).join(', ')}`);
+        });
+
+        // Проверяем, есть ли у пользователя уже билет при загрузке
+        async function init() {
+            generateBtn.disabled = true;
+            generateBtn.textContent = 'Загрузка...';
+            
+            try {
+                const userTicket = await server.getUserTicket();
+                if (userTicket) {
+                    showTicket(userTicket);
+                    successMessage.textContent = 'Ваш билет на концерт';
+                }
+                await updateRemainingSeats();
+            } catch (error) {
+                errorMessage.textContent = 'Ошибка загрузки';
+                errorMessage.style.display = 'block';
+            } finally {
+                generateBtn.disabled = false;
+                generateBtn.textContent = 'Получить билет';
+            }
+        }
+
+        // Инициализация при загрузке
+        init();
+
+        // Обработка изменения ориентации экрана
+        window.addEventListener('orientationchange', function() {
+            setTimeout(() => {
+                window.scrollTo(0, 0);
+            }, 100);
+        });
+
+        // Предотвращение масштабирования на iOS
+        document.addEventListener('touchmove', function(e) {
+            if (e.scale !== 1) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+    </script>
+</body>
+</html>
